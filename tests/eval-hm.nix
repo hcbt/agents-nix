@@ -130,6 +130,7 @@ let
         mcp_servers = config.programs.mcp.servers;
       };
       codexSettings = codexCfg.settings // inheritedMcp;
+      mistralVibeCfg = config.programs.mistral-vibe;
       commonAgentOptions = {
         enable = lib.mkEnableOption "test Agent";
         enableMcpIntegration = lib.mkOption {
@@ -172,6 +173,14 @@ let
                   source = lib.mkOption {
                     type = lib.types.nullOr lib.types.path;
                     default = null;
+                  };
+                  text = lib.mkOption {
+                    type = lib.types.nullOr lib.types.lines;
+                    default = null;
+                  };
+                  force = lib.mkOption {
+                    type = lib.types.bool;
+                    default = false;
                   };
                 };
               }
@@ -218,12 +227,26 @@ let
               default = ".pi";
             };
           };
+          mistral-vibe = {
+            enable = lib.mkEnableOption "Mistral Vibe";
+            package = lib.mkOption {
+              type = lib.types.nullOr lib.types.package;
+              default = null;
+            };
+            settings = lib.mkOption {
+              inherit (tomlFormat) type;
+              default = { };
+            };
+          };
         };
       };
 
       config.home.file."${codexConfigFile}".source = lib.mkIf (codexCfg.enable && codexSettings != { }) (
         tomlFormat.generate "test-codex-config" codexSettings
       );
+      config.home.file.".vibe/config.toml".source = lib.mkIf (
+        mistralVibeCfg.enable && mistralVibeCfg.settings != { }
+      ) (tomlFormat.generate "hm-vibe-config" mistralVibeCfg.settings);
     };
 
   integrationEvalWithPkgs =
@@ -551,6 +574,74 @@ let
   mergeV2 = codexBehaviorV2.config.home.activation.mergeCodexMutableSettings.data;
   captureConcurrent = codexBehaviorConcurrent.config.home.activation.captureCodexMutableSettings.data;
   mergeConcurrent = codexBehaviorConcurrent.config.home.activation.mergeCodexMutableSettings.data;
+  vibeOn = integrationEval [ { programs.mistral-vibe.enable = true; } ];
+  vibeSkillsOff = integrationEval [
+    {
+      programs.mistral-vibe.enable = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  vibeInheritsSkills = integrationEval [
+    {
+      programs.mistral-vibe.enable = true;
+      programs.mistral-vibe.enableSkillsIntegration = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  vibeInheritsContext = integrationEval [
+    {
+      programs.mistral-vibe.enable = true;
+      programs.mistral-vibe.enableContextIntegration = true;
+      agents.instructions = "be brief";
+    }
+  ];
+  vibeDisabled = integrationEval [
+    {
+      programs.mistral-vibe = {
+        enable = false;
+        skills.review = ./fixtures/standalone;
+        context = "be brief";
+      };
+    }
+  ];
+  vibeMcp = integrationEval [
+    {
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra = {
+        command = "npx";
+        args = [
+          "-y"
+          "ghidra"
+        ];
+      };
+      agents.mcp.servers.linear.url = "https://mcp.linear.app/mcp";
+      programs.mistral-vibe = {
+        enable = true;
+        enableMcpIntegration = true;
+        settings = {
+          active_model = "devstral-latest";
+          mcp_servers = [
+            {
+              name = "ghidra";
+              command = "from-user";
+            }
+          ];
+        };
+      };
+    }
+  ];
+  vibeMcpOff = integrationEval [
+    {
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra.command = "npx";
+      programs.mistral-vibe = {
+        enable = true;
+        settings.active_model = "devstral-latest";
+      };
+    }
+  ];
+  vibeMcpSource = vibeMcp.config.home.file.".vibe/config.toml".source;
+  vibeMcpOffSource = vibeMcpOff.config.home.file.".vibe/config.toml".source;
 in
 assert lib.assertMsg (
   base.options ? agents
@@ -642,6 +733,42 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   codexLegacy.config.warnings != [ ]
 ) "legacy YAML Codex settings must warn that mutableUserSettings does not apply";
+assert lib.assertMsg (
+  !vibeOn.config.programs.mistral-vibe.enableMcpIntegration
+) "enabling mistral-vibe must not set enableMcpIntegration";
+assert lib.assertMsg (
+  !vibeOn.config.programs.mistral-vibe.enableSkillsIntegration
+) "enabling mistral-vibe must not set enableSkillsIntegration";
+assert lib.assertMsg (
+  !vibeOn.config.programs.mistral-vibe.enableContextIntegration
+) "enabling mistral-vibe must not set enableContextIntegration";
+assert lib.assertMsg (
+  !(vibeSkillsOff.config.programs.mistral-vibe.skills ? review)
+) "a filled skills catalog without enableSkillsIntegration must not inherit into mistral-vibe";
+assert lib.assertMsg (
+  vibeInheritsSkills.config.programs.mistral-vibe.skills ? review
+) "mistral-vibe enableSkillsIntegration must inherit the skills catalog";
+assert lib.assertMsg (
+  vibeInheritsSkills.config.home.file ? ".vibe/skills/review"
+) "mistral-vibe skills must write ~/.vibe/skills/<id>";
+assert lib.assertMsg (
+  vibeInheritsContext.config.programs.mistral-vibe.context == "be brief"
+) "mistral-vibe enableContextIntegration must inherit user instructions";
+assert lib.assertMsg (
+  vibeInheritsContext.config.home.file.".vibe/AGENTS.md".text == "be brief"
+) "mistral-vibe context must write ~/.vibe/AGENTS.md";
+assert lib.assertMsg (
+  !(vibeDisabled.config.home.file ? ".vibe/skills/review")
+) "disabled mistral-vibe must not write user-home skill dests";
+assert lib.assertMsg (
+  !(vibeDisabled.config.home.file ? ".vibe/AGENTS.md")
+) "disabled mistral-vibe must not write ~/.vibe/AGENTS.md";
+assert lib.assertMsg (
+  vibeMcpSource != null
+) "mistral-vibe MCP inheritance must write ~/.vibe/config.toml";
+assert lib.assertMsg (
+  vibeMcpOffSource != null
+) "mistral-vibe settings must still write ~/.vibe/config.toml when MCP inheritance is off";
 pkgs.runCommand "eval-hm-ok"
   {
     nativeBuildInputs = [
@@ -755,5 +882,16 @@ pkgs.runCommand "eval-hm-ok"
     test "$(stat -c %a "$HOME/.omp/agent/mcp.json")" = 600
     test "$(yq -r '.mcpServers.ghidra.command' "$HOME/.omp/agent/mcp.json")" = npx
 
+
+    # Mistral Vibe merges catalog MCP into config.toml. The user's server wins
+    # on name and keeps inherited fields the user did not set.
+    test "$(yq -p toml -r '.active_model' ${vibeMcpSource})" = devstral-latest
+    test "$(yq -p toml -r '.mcp_servers[] | select(.name == "ghidra") | .command' ${vibeMcpSource})" = from-user
+    test "$(yq -p toml -r '.mcp_servers[] | select(.name == "ghidra") | .transport' ${vibeMcpSource})" = stdio
+    test "$(yq -p toml -r '.mcp_servers[] | select(.name == "ghidra") | .args[0]' ${vibeMcpSource})" = "-y"
+    test "$(yq -p toml -r '.mcp_servers[] | select(.name == "linear") | .transport' ${vibeMcpSource})" = http
+    test "$(yq -p toml -r '.mcp_servers[] | select(.name == "linear") | .url' ${vibeMcpSource})" = https://mcp.linear.app/mcp
+    test "$(yq -p toml -r '.mcp_servers' ${vibeMcpOffSource})" = null
+    test "$(yq -p toml -r '.active_model' ${vibeMcpOffSource})" = devstral-latest
     touch "$out/passed"
   ''

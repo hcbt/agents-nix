@@ -17,6 +17,7 @@ let
     "antigravity-cli"
     "pi-coding-agent"
     "omp"
+    "mistral-vibe"
   ];
 
   mcpShared = [
@@ -35,6 +36,7 @@ let
     "antigravity-cli"
     "pi-coding-agent"
     "omp"
+    "mistral-vibe"
   ];
 
   anyFlag = flag: names: lib.any (name: cfg.${name}.${flag}) names;
@@ -82,7 +84,8 @@ let
       ".agents/mcp_config.json"
     ]
     ++ lib.optionals (anyFlag "enableMcpIntegration" [ "codex" ]) [ ".codex/config.toml" ]
-    ++ lib.optionals (anyFlag "enableMcpIntegration" [ "opencode" ]) [ "opencode.json" ];
+    ++ lib.optionals (anyFlag "enableMcpIntegration" [ "opencode" ]) [ "opencode.json" ]
+    ++ lib.optionals (anyFlag "enableMcpIntegration" [ "mistral-vibe" ]) [ ".vibe/config.toml" ];
 in
 {
   options.agents = {
