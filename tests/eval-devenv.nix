@@ -75,6 +75,16 @@ let
       agents.codex.enableMcpIntegration = true;
     }
   ];
+  vibeMcp = eval [
+    {
+      agents.mcp.servers.ghidra = ghidra;
+      agents.mcp.servers.linear = {
+        url = "https://mcp.linear.app/mcp";
+        headers.Authorization = "Bearer x";
+      };
+      agents.mistral-vibe.enableMcpIntegration = true;
+    }
+  ];
   skillsOnly = eval [ { agents.skills.review = ./fixtures/standalone; } ];
   grokSkills = eval [
     {
@@ -86,6 +96,12 @@ let
     {
       agents.skills.review = ./fixtures/standalone;
       agents.omp.enableSkillsIntegration = true;
+    }
+  ];
+  vibeSkills = eval [
+    {
+      agents.skills.review = ./fixtures/standalone;
+      agents.mistral-vibe.enableSkillsIntegration = true;
     }
   ];
   claudeSkills = eval [
@@ -111,6 +127,7 @@ let
     "antigravity-cli"
     "pi-coding-agent"
     "omp"
+    "mistral-vibe"
   ];
 in
 assert lib.assertMsg (!(base.options.agents ? enable)) "agents.enable must not exist";
@@ -247,6 +264,17 @@ pkgs.runCommand "eval-devenv-ok"
       "$python" -c 'import tomllib, pathlib, sys; c=tomllib.loads(pathlib.Path(".codex/config.toml").read_text()); sys.exit(0 if c["mcp_servers"]["ghidra"]["command"]=="npx" else 1)'
     )
 
+    mkdir "$tmp/vibe-mcp"
+    (
+      cd "$tmp/vibe-mcp"
+      ${vibeMcp.config.enterShell}
+      test -f .vibe/config.toml
+      test ! -e .mcp.json
+      test ! -e .vibe/skills
+      test ! -e .agents/skills
+      "$python" -c 'import tomllib, pathlib, sys; c=tomllib.loads(pathlib.Path(".vibe/config.toml").read_text()); servers={s["name"]: s for s in c["mcp_servers"]}; ok=servers["ghidra"]["transport"]=="stdio" and servers["ghidra"]["command"]=="npx" and servers["ghidra"]["args"]==["-y","ghidra"] and "type" not in servers["ghidra"] and servers["linear"]["transport"]=="http" and servers["linear"]["url"]=="https://mcp.linear.app/mcp" and servers["linear"]["headers"]["Authorization"]=="Bearer x" and "type" not in servers["linear"]; sys.exit(0 if ok else 1)'
+    )
+
     mkdir "$tmp/grok-skills"
     (
       cd "$tmp/grok-skills"
@@ -266,6 +294,18 @@ pkgs.runCommand "eval-devenv-ok"
       test ! -e .omp/skills
       test ! -e .claude/skills
       test ! -e .mcp.json
+    )
+
+    mkdir "$tmp/vibe-skills"
+    (
+      cd "$tmp/vibe-skills"
+      ${vibeSkills.config.enterShell}
+      test -d .agents/skills/review
+      test -f .agents/skills/.agents-nix-managed.json
+      test ! -e .vibe/skills
+      test ! -e .claude/skills
+      test ! -e .mcp.json
+      test ! -e .vibe/config.toml
     )
 
     mkdir "$tmp/claude-skills"

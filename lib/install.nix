@@ -6,6 +6,7 @@ let
     mcpJson
     codexToml
     opencodeJson
+    vibeToml
     ;
 
   markerName = ".agents-nix-managed.json";
@@ -95,6 +96,8 @@ in
           tomlFormat.generate "codex-mcp.toml" (codexToml mcpServers)
         else if rel == "opencode.json" then
           jsonFormat.generate "opencode-mcp.json" (opencodeJson mcpServers)
+        else if rel == ".vibe/config.toml" then
+          tomlFormat.generate "vibe-mcp.toml" (vibeToml mcpServers)
         else
           throw "agents-nix: unknown MCP dest ${rel}";
       mcpFiles = map (rel: {

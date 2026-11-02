@@ -31,7 +31,7 @@ The change is done when the check passes and every new behavior has an assert.
 
 **Catalog inheritance for Grok, Muse, or OMP** — `modules/home/catalog.nix`, assert in `tests/eval-hm.nix`.
 
-**Catalog inheritance for claude-code, codex, opencode, antigravity-cli, pi-coding-agent** — `modules/home/integrations.nix`, assert in `tests/eval-hm.nix`. Where Home Manager already declares an option, assign `config` and add new options only.
+**Catalog inheritance for claude-code, codex, opencode, antigravity-cli, pi-coding-agent, mistral-vibe** — `modules/home/integrations.nix`, assert in `tests/eval-hm.nix`. Where Home Manager already declares an option, assign `config` and add new options only. Mistral Vibe MCP is `mcp_servers` in `config.toml`, not `.mcp.json`. User-home skills are `~/.vibe/skills`. User instructions are `~/.vibe/AGENTS.md`. Project MCP is `.vibe/config.toml`. Project skills join `.agents/skills`.
 
 **Grok or Muse module** — `modules/home/grok.nix` or `modules/home/muse-code.nix`. `settings` keys are camelCase in Nix; `toFileKeys` writes snake_case.
 

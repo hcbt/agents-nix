@@ -226,6 +226,52 @@ let
       source = src;
     }
   ) bundled;
+
+  vibeCfg = config.programs.mistral-vibe;
+  mcpFiles = import ../../lib/mcp-files.nix { inherit lib; };
+  tomlFormat = pkgs.formats.toml { };
+  vibeInheritsMcp =
+    vibeCfg.enable
+    && vibeCfg.enableMcpIntegration
+    && config.programs.mcp.enable
+    && config.programs.mcp.servers != { };
+  vibePreparedServers =
+    if lib ? hm && lib.hm ? mcp && lib.hm.mcp ? transformMcpServer then
+      lib.mapAttrs (
+        name: server:
+        lib.hm.mcp.transformMcpServer {
+          inherit server;
+          extraTransforms = lib.optional (lib.hm.mcp ? wrapEnvFilesCommand) (
+            lib.hm.mcp.wrapEnvFilesCommand { inherit pkgs name; }
+          );
+        }
+      ) config.programs.mcp.servers
+    else
+      config.programs.mcp.servers;
+  vibeSettings =
+    vibeCfg.settings
+    // lib.optionalAttrs vibeInheritsMcp {
+      mcp_servers = mcpFiles.mergeVibeMcpServers (mcpFiles.vibeServers vibePreparedServers) (
+        vibeCfg.settings.mcp_servers or [ ]
+      );
+    };
+  vibeSkillFiles = lib.mapAttrs' (
+    id: src:
+    lib.nameValuePair ".vibe/skills/${id}" {
+      source = src;
+    }
+  ) vibeCfg.skills;
+  vibeContextIsPath =
+    vibeCfg.context != null
+    && (
+      builtins.isPath vibeCfg.context
+      || lib.isDerivation vibeCfg.context
+      || (
+        builtins.isString vibeCfg.context
+        && lib.hasPrefix "/" vibeCfg.context
+        && !lib.hasInfix "\n" vibeCfg.context
+      )
+    );
 in
 {
   options.programs.claude-code = {
@@ -303,6 +349,44 @@ in
     };
   };
 
+  options.programs.mistral-vibe = {
+    enableMcpIntegration = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Merge {option}`programs.mcp.servers` into
+        {file}`~/.vibe/config.toml` as {option}`settings.mcp_servers`.
+        An entry in {option}`settings.mcp_servers` wins on the same name.
+      '';
+    };
+    enableSkillsIntegration = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Inherit skills from {option}`agents.skills`.";
+    };
+    enableContextIntegration = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Inherit user instructions from {option}`agents.instructions`.";
+    };
+    skills = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      default = { };
+      description = ''
+        Skill directories written to {file}`~/.vibe/skills/<name>/`.
+        Each value is a directory containing {file}`SKILL.md`.
+      '';
+    };
+    context = lib.mkOption {
+      type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
+      default = null;
+      description = ''
+        User-scope instructions written to {file}`~/.vibe/AGENTS.md`.
+        Null skips the file.
+      '';
+    };
+  };
+
   config = {
     warnings = lib.optional (codexCfg.enable && codexCfg.mutableUserSettings && !codexUsesToml) ''
       `programs.codex.mutableUserSettings` applies only to Codex 0.2.0 or later;
@@ -351,10 +435,41 @@ in
       }
     );
 
+    programs.mistral-vibe = lib.mkIf vibeCfg.enable (
+      lib.mkMerge [
+        (lib.mkIf (inheritSkills vibeCfg) { skills = bundled; })
+        (lib.mkIf (inheritInstructions vibeCfg) {
+          context = lib.mkDefault cfg.instructions;
+        })
+      ]
+    );
+
     home.file = lib.mkMerge [
       (lib.mkIf (piCfg.enable && inheritSkills piCfg) piSkillFiles)
       (lib.mkIf codexMutableSettingsEnabled {
         "${codexConfigFile}".enable = lib.mkForce false;
+      })
+      (lib.mkIf (vibeCfg.enable && vibeCfg.skills != { }) vibeSkillFiles)
+      (lib.mkIf (vibeCfg.enable && vibeCfg.context != null) (
+        if vibeContextIsPath then
+          {
+            ".vibe/AGENTS.md" = {
+              source = vibeCfg.context;
+              force = true;
+            };
+          }
+        else
+          {
+            ".vibe/AGENTS.md" = {
+              text = vibeCfg.context;
+              force = true;
+            };
+          }
+      ))
+      (lib.mkIf vibeInheritsMcp {
+        ".vibe/config.toml".source = lib.mkForce (
+          tomlFormat.generate "mistral-vibe-config.toml" vibeSettings
+        );
       })
     ];
 
