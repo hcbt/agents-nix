@@ -221,7 +221,7 @@ let
               default = { };
             };
           };
-          pi-coding-agent = commonAgentOptions // {
+          pi-coding-agent = builtins.removeAttrs commonAgentOptions [ "enableMcpIntegration" ] // {
             configDir = lib.mkOption {
               type = lib.types.str;
               default = ".pi";
@@ -642,6 +642,60 @@ let
   ];
   vibeMcpSource = vibeMcp.config.home.file.".vibe/config.toml".source;
   vibeMcpOffSource = vibeMcpOff.config.home.file.".vibe/config.toml".source;
+  piOn = integrationEval [ { programs.pi-coding-agent.enable = true; } ];
+  piSkillsOff = integrationEval [
+    {
+      programs.pi-coding-agent.enable = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  piInheritsSkills = integrationEval [
+    {
+      programs.pi-coding-agent.enable = true;
+      programs.pi-coding-agent.enableSkillsIntegration = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  piInheritsContext = integrationEval [
+    {
+      programs.pi-coding-agent.enable = true;
+      programs.pi-coding-agent.enableContextIntegration = true;
+      agents.instructions = "be brief";
+    }
+  ];
+  piDisabled = integrationEval [
+    {
+      programs.pi-coding-agent.enable = false;
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra.command = "npx";
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  piMcp = integrationEval [
+    {
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra = {
+        command = "npx";
+        args = [
+          "-y"
+          "ghidra"
+        ];
+      };
+      agents.mcp.servers.linear.url = "https://mcp.linear.app/mcp";
+      programs.pi-coding-agent = {
+        enable = true;
+        enableMcpIntegration = true;
+      };
+    }
+  ];
+  piMcpOff = integrationEval [
+    {
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra.command = "npx";
+      programs.pi-coding-agent.enable = true;
+    }
+  ];
+  piMcpSource = piMcp.config.home.file.".pi/mcp.json".source;
 in
 assert lib.assertMsg (
   base.options ? agents
@@ -769,6 +823,33 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   vibeMcpOffSource != null
 ) "mistral-vibe settings must still write ~/.vibe/config.toml when MCP inheritance is off";
+assert lib.assertMsg (
+  !piOn.config.programs.pi-coding-agent.enableMcpIntegration
+) "enabling pi-coding-agent must not set enableMcpIntegration";
+assert lib.assertMsg (
+  !piOn.config.programs.pi-coding-agent.enableSkillsIntegration
+) "enabling pi-coding-agent must not set enableSkillsIntegration";
+assert lib.assertMsg (
+  !piOn.config.programs.pi-coding-agent.enableContextIntegration
+) "enabling pi-coding-agent must not set enableContextIntegration";
+assert lib.assertMsg (
+  !(piSkillsOff.config.home.file ? ".pi/skills/review")
+) "a filled skills catalog without enableSkillsIntegration must not inherit into pi-coding-agent";
+assert lib.assertMsg (
+  piInheritsSkills.config.home.file ? ".pi/skills/review"
+) "pi-coding-agent enableSkillsIntegration must write ~/.pi/agent/skills/<id>";
+assert lib.assertMsg (
+  piInheritsContext.config.programs.pi-coding-agent.context == "be brief"
+) "pi-coding-agent enableContextIntegration must inherit user instructions";
+assert lib.assertMsg (
+  !(piDisabled.config.home.file ? ".pi/mcp.json")
+) "disabled pi-coding-agent must not write mcp.json";
+assert lib.assertMsg (
+  !(piMcpOff.config.home.file ? ".pi/mcp.json")
+) "pi-coding-agent without enableMcpIntegration must not write mcp.json";
+assert lib.assertMsg (
+  piMcpSource != null
+) "pi-coding-agent MCP inheritance must write mcp.json in configDir";
 pkgs.runCommand "eval-hm-ok"
   {
     nativeBuildInputs = [
@@ -893,5 +974,11 @@ pkgs.runCommand "eval-hm-ok"
     test "$(yq -p toml -r '.mcp_servers[] | select(.name == "linear") | .url' ${vibeMcpSource})" = https://mcp.linear.app/mcp
     test "$(yq -p toml -r '.mcp_servers' ${vibeMcpOffSource})" = null
     test "$(yq -p toml -r '.active_model' ${vibeMcpOffSource})" = devstral-latest
+
+    # Pi reads user servers from mcp.json in configDir.
+    test "$(yq -r '.mcpServers.ghidra.command' ${piMcpSource})" = npx
+    test "$(yq -r '.mcpServers.ghidra.args[0]' ${piMcpSource})" = "-y"
+    test "$(yq -r '.mcpServers.linear.url' ${piMcpSource})" = https://mcp.linear.app/mcp
+    test "$(yq -r '.mcpServers.linear.type' ${piMcpSource})" = null
     touch "$out/passed"
   ''

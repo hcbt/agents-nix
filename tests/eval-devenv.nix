@@ -85,6 +85,12 @@ let
       agents.mistral-vibe.enableMcpIntegration = true;
     }
   ];
+  piMcp = eval [
+    {
+      agents.mcp.servers.ghidra = ghidra;
+      agents.pi-coding-agent.enableMcpIntegration = true;
+    }
+  ];
   skillsOnly = eval [ { agents.skills.review = ./fixtures/standalone; } ];
   grokSkills = eval [
     {
@@ -102,6 +108,12 @@ let
     {
       agents.skills.review = ./fixtures/standalone;
       agents.mistral-vibe.enableSkillsIntegration = true;
+    }
+  ];
+  piSkills = eval [
+    {
+      agents.skills.review = ./fixtures/standalone;
+      agents.pi-coding-agent.enableSkillsIntegration = true;
     }
   ];
   claudeSkills = eval [
@@ -275,6 +287,17 @@ pkgs.runCommand "eval-devenv-ok"
       "$python" -c 'import tomllib, pathlib, sys; c=tomllib.loads(pathlib.Path(".vibe/config.toml").read_text()); servers={s["name"]: s for s in c["mcp_servers"]}; ok=servers["ghidra"]["transport"]=="stdio" and servers["ghidra"]["command"]=="npx" and servers["ghidra"]["args"]==["-y","ghidra"] and "type" not in servers["ghidra"] and servers["linear"]["transport"]=="http" and servers["linear"]["url"]=="https://mcp.linear.app/mcp" and servers["linear"]["headers"]["Authorization"]=="Bearer x" and "type" not in servers["linear"]; sys.exit(0 if ok else 1)'
     )
 
+    mkdir "$tmp/pi-mcp"
+    (
+      cd "$tmp/pi-mcp"
+      ${piMcp.config.enterShell}
+      test -f .pi/mcp.json
+      test ! -e .mcp.json
+      test ! -e .pi/skills
+      test ! -e .agents/skills
+      assert_ghidra_json .pi/mcp.json
+    )
+
     mkdir "$tmp/grok-skills"
     (
       cd "$tmp/grok-skills"
@@ -306,6 +329,18 @@ pkgs.runCommand "eval-devenv-ok"
       test ! -e .claude/skills
       test ! -e .mcp.json
       test ! -e .vibe/config.toml
+    )
+
+    mkdir "$tmp/pi-skills"
+    (
+      cd "$tmp/pi-skills"
+      ${piSkills.config.enterShell}
+      test -d .agents/skills/review
+      test -f .agents/skills/.agents-nix-managed.json
+      test ! -e .pi/skills
+      test ! -e .claude/skills
+      test ! -e .mcp.json
+      test ! -e .pi/mcp.json
     )
 
     mkdir "$tmp/claude-skills"

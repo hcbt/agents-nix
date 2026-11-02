@@ -219,6 +219,10 @@ let
     '';
   };
 
+  mcpFiles = import ../../lib/mcp-files.nix { inherit lib; };
+  jsonFormat = pkgs.formats.json { };
+  tomlFormat = pkgs.formats.toml { };
+
   piCfg = config.programs.pi-coding-agent;
   piSkillFiles = lib.mapAttrs' (
     id: src:
@@ -226,10 +230,29 @@ let
       source = src;
     }
   ) bundled;
+  piInheritsMcp =
+    piCfg.enable
+    && piCfg.enableMcpIntegration
+    && config.programs.mcp.enable
+    && config.programs.mcp.servers != { };
+  piPreparedServers =
+    if lib ? hm && lib.hm ? mcp && lib.hm.mcp ? transformMcpServer then
+      lib.mapAttrs (
+        name: server:
+        lib.hm.mcp.transformMcpServer {
+          inherit server;
+          extraTransforms = lib.optional (lib.hm.mcp ? wrapEnvFilesCommand) (
+            lib.hm.mcp.wrapEnvFilesCommand { inherit pkgs name; }
+          );
+        }
+      ) config.programs.mcp.servers
+    else
+      config.programs.mcp.servers;
+  piMcpJson = {
+    mcpServers = piPreparedServers;
+  };
 
   vibeCfg = config.programs.mistral-vibe;
-  mcpFiles = import ../../lib/mcp-files.nix { inherit lib; };
-  tomlFormat = pkgs.formats.toml { };
   vibeInheritsMcp =
     vibeCfg.enable
     && vibeCfg.enableMcpIntegration
@@ -337,6 +360,15 @@ in
   };
 
   options.programs.pi-coding-agent = {
+    enableMcpIntegration = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Write {option}`programs.mcp.servers` to
+        {file}`~/.pi/agent/mcp.json` as {option}`mcpServers`.
+        The path follows {option}`programs.pi-coding-agent.configDir`.
+      '';
+    };
     enableSkillsIntegration = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -446,6 +478,9 @@ in
 
     home.file = lib.mkMerge [
       (lib.mkIf (piCfg.enable && inheritSkills piCfg) piSkillFiles)
+      (lib.mkIf piInheritsMcp {
+        "${piCfg.configDir}/mcp.json".source = jsonFormat.generate "pi-coding-agent-mcp.json" piMcpJson;
+      })
       (lib.mkIf codexMutableSettingsEnabled {
         "${codexConfigFile}".enable = lib.mkForce false;
       })

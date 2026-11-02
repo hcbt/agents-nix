@@ -96,6 +96,8 @@ in
           tomlFormat.generate "codex-mcp.toml" (codexToml mcpServers)
         else if rel == "opencode.json" then
           jsonFormat.generate "opencode-mcp.json" (opencodeJson mcpServers)
+        else if rel == ".pi/mcp.json" then
+          jsonFormat.generate "pi-mcp.json" (mcpJson mcpServers)
         else if rel == ".vibe/config.toml" then
           tomlFormat.generate "vibe-mcp.toml" (vibeToml mcpServers)
         else

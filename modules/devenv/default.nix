@@ -22,7 +22,6 @@ let
 
   mcpShared = [
     "claude-code"
-    "pi-coding-agent"
     "grok"
     "muse-code"
     "omp"
@@ -85,6 +84,7 @@ let
     ]
     ++ lib.optionals (anyFlag "enableMcpIntegration" [ "codex" ]) [ ".codex/config.toml" ]
     ++ lib.optionals (anyFlag "enableMcpIntegration" [ "opencode" ]) [ "opencode.json" ]
+    ++ lib.optionals (anyFlag "enableMcpIntegration" [ "pi-coding-agent" ]) [ ".pi/mcp.json" ]
     ++ lib.optionals (anyFlag "enableMcpIntegration" [ "mistral-vibe" ]) [ ".vibe/config.toml" ];
 in
 {
