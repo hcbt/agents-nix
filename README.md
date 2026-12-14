@@ -28,6 +28,41 @@ Home Manager and devenv modules that declare CLI coding agents and the catalogs 
 
 Catalogs live at `agents.*`. `agents.mcp.enable` assigns `programs.mcp` and does not turn on any harness integration flag. Each enabled `programs.<agent>` inherits a catalog only when that agent sets `enableMcpIntegration`, `enableSkillsIntegration`, or `enableContextIntegration`.
 
+### Claude Code plugins
+
+Claude Code reads two things from the same Source: flattened skills and native plugins. When `programs.claude-code.enableSkillsIntegration` is on, every `agents.skills` Source that has `.claude-plugin/plugin.json` at its root is installed as a personal plugin through `programs.claude-code.plugins`, and every Source with `.claude-plugin/marketplace.json` is registered in `programs.claude-code.marketplaces`. A Source is removed from `programs.claude-code.skills` only when its plugin root contains its skill root, so the same skills do not load twice. A plugin rooted elsewhere in the Source keeps the flattened skills.
+
+```nix
+agents.skills = {
+  # Root plugin: detected automatically.
+  superpowers = inputs.skills-superpowers;
+
+  # Plugin root nested in a Source that other Agents consume as a skill pack.
+  context7 = {
+    path = inputs.skills-context7;
+    subdir = "plugins/agent-plugins/context7/skills";
+    claudePlugin = "plugins/claude/context7";
+    claudeMarketplace = true;
+  };
+
+  # Keep a plugin-shaped Source as flattened skills for Claude too.
+  mattpocock = {
+    path = inputs.skills-mattpocock;
+    claudePlugin = false;
+    claudeMarketplace = false;
+  };
+};
+
+programs.claude-code = {
+  enable = true;
+  enableMcpIntegration = true;  # Home Manager writes the MCP plugin
+  enableSkillsIntegration = true;  # skills plus the plugin Sources above
+  enableContextIntegration = true;  # agents.instructions to ~/.claude/CLAUDE.md
+};
+```
+
+`claudePlugin` and `claudeMarketplace` accept `true` (Source root), a subdirectory string relative to the Source, or `false` to opt out. `null` (the default) auto-detects the manifest. Home Manager writes plugins to `programs.claude-code.plugins`; devenv symlinks them into the project's `.claude/skills/<source>`, which Claude Code loads as a `@skills-dir` plugin. Project marketplace registration stays in Home Manager.
+
 ## devenv
 
 ```nix
@@ -50,3 +85,11 @@ Filling a catalog writes nothing until an Agent’s matching integration flag is
 ## lib
 
 `discover`, `bundle`, and `mkProjectHook` for flakes that are not using Home Manager or devenv.
+
+## Development
+
+This repo uses the flake directly, not devenv. `nix develop` gives `git`, `treefmt` (`nixfmt` + `prettier`), and the `git-hooks` tools (`statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint-cli2`, `typos`). `nix fmt` formats Nix, Markdown, YAML, and JSON; `flake.lock` is excluded.
+
+## Checks
+
+`nix flake check` runs `eval-hm`, `eval-devenv`, `eval-keys`, `treefmt`, and `pre-commit` on the systems the flake supports. `treefmt` checks formatting; `pre-commit` runs `statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint`, and `typos`. GitHub Actions runs the same check on `ubuntu-latest` and evaluates every supported system with `--all-systems --no-build`.
