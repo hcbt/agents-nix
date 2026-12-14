@@ -21,7 +21,7 @@ The Catalog name of a Skill: `source/leaf` for a pack (for example `pack-a/revie
 _Avoid_: leaf name, target name
 
 **Source**:
-A tree of Skills (usually a git checkout) listed once under the skills Catalog. Every `SKILL.md` directory under it is discovered; the Source name becomes the Skill id prefix.
+A tree of Skills (usually a git checkout) listed once under the skills Catalog. Every `SKILL.md` directory under it is discovered; the Source name becomes the Skill id prefix. An entry may also name the Source's Claude plugin or marketplace root; that is a delivery detail of the Source, not a fourth Catalog.
 _Avoid_: input, pack, registry, target
 
 **Pack**:

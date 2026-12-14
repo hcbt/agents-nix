@@ -23,13 +23,33 @@ let
             Ignored for standalone skills.
           '';
         };
+        claudePlugin = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.bool lib.types.str);
+          default = null;
+          description = ''
+            Claude Code plugin root for this Source. {code}`true` uses the
+            Source root; a string is a subdirectory of it. The default
+            auto-detects {file}`.claude-plugin/plugin.json` at the Source
+            root. {code}`false` keeps the Source as flattened skills only.
+          '';
+        };
+        claudeMarketplace = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.bool lib.types.str);
+          default = null;
+          description = ''
+            Claude Code marketplace root for this Source. {code}`true` uses the
+            Source root; a string is a subdirectory of it. The default
+            auto-detects {file}`.claude-plugin/marketplace.json` at the Source
+            root. {code}`false` does not register the Source as a marketplace.
+          '';
+        };
       };
     }
   );
 
   bundled = agentsLib.bundle {
     inherit pkgs;
-    skills = cfg.skills;
+    inherit (cfg) skills;
   };
 
   inheritInstructions = agentCfg: agentCfg.enableContextIntegration && cfg.instructions != null;
@@ -72,36 +92,38 @@ in
   };
 
   config = {
-    programs.mcp = lib.mkIf cfg.mcp.enable {
-      enable = true;
-      servers = cfg.mcp.servers;
+    programs = {
+      mcp = lib.mkIf cfg.mcp.enable {
+        enable = true;
+        servers = cfg.mcp.servers;
+      };
+
+      grok = lib.mkIf config.programs.grok.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.grok) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.grok) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
+
+      muse-code = lib.mkIf config.programs.muse-code.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.muse-code) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.muse-code) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
+
+      omp = lib.mkIf config.programs.omp.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.omp) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.omp) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
     };
-
-    programs.grok = lib.mkIf config.programs.grok.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.grok) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.grok) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
-
-    programs.muse-code = lib.mkIf config.programs.muse-code.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.muse-code) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.muse-code) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
-
-    programs.omp = lib.mkIf config.programs.omp.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.omp) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.omp) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
   };
 }

@@ -10,13 +10,22 @@ let
 
   bundled = agentsLib.bundle {
     inherit pkgs;
-    skills = cfg.skills;
+    inherit (cfg) skills;
   };
 
   inheritSkills = agentCfg: agentCfg.enable && agentCfg.enableSkillsIntegration && cfg.skills != { };
 
   inheritInstructions =
     agentCfg: agentCfg.enable && agentCfg.enableContextIntegration && cfg.instructions != null;
+
+  claudeCfg = config.programs.claude-code;
+  claudeUsesPlugins = claudeCfg ? plugins;
+  claudePlugins = agentsLib.claudePlugins cfg.skills;
+  claudeMarketplaces = agentsLib.claudeMarketplaces cfg.skills;
+  claudeBundled = agentsLib.bundle {
+    inherit pkgs;
+    skills = if claudeUsesPlugins then agentsLib.claudeSkillsWithoutPlugins cfg.skills else cfg.skills;
+  };
 
   codexCfg = config.programs.codex;
   codexUsesToml =
@@ -297,125 +306,127 @@ let
     );
 in
 {
-  options.programs.claude-code = {
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
+  options.programs = {
+    claude-code = {
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
     };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-  };
 
-  options.programs.codex = {
-    mutableUserSettings = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Whether Codex can update its user settings file. When enabled,
-        Home Manager's generated settings are merged into a writable file while
-        preserving Codex runtime state. This is a compatibility shim for Home
-        Manager issue #9397.
-      '';
+    codex = {
+      mutableUserSettings = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Whether Codex can update its user settings file. When enabled,
+          Home Manager's generated settings are merged into a writable file while
+          preserving Codex runtime state. This is a compatibility shim for Home
+          Manager issue #9397.
+        '';
+      };
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
     };
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
-    };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-  };
 
-  options.programs.opencode = {
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
+    opencode = {
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
     };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-  };
 
-  options.programs.antigravity-cli = {
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
+    antigravity-cli = {
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
     };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-  };
 
-  options.programs.pi-coding-agent = {
-    enableMcpIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Write {option}`programs.mcp.servers` to
-        {file}`~/.pi/agent/mcp.json` as {option}`mcpServers`.
-        The path follows {option}`programs.pi-coding-agent.configDir`.
-      '';
+    pi-coding-agent = {
+      enableMcpIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Write {option}`programs.mcp.servers` to
+          {file}`~/.pi/agent/mcp.json` as {option}`mcpServers`.
+          The path follows {option}`programs.pi-coding-agent.configDir`.
+        '';
+      };
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
     };
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
-    };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-  };
 
-  options.programs.mistral-vibe = {
-    enableMcpIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Merge {option}`programs.mcp.servers` into
-        {file}`~/.vibe/config.toml` as {option}`settings.mcp_servers`.
-        An entry in {option}`settings.mcp_servers` wins on the same name.
-      '';
-    };
-    enableSkillsIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit skills from {option}`agents.skills`.";
-    };
-    enableContextIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Inherit user instructions from {option}`agents.instructions`.";
-    };
-    skills = lib.mkOption {
-      type = lib.types.attrsOf lib.types.path;
-      default = { };
-      description = ''
-        Skill directories written to {file}`~/.vibe/skills/<name>/`.
-        Each value is a directory containing {file}`SKILL.md`.
-      '';
-    };
-    context = lib.mkOption {
-      type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
-      default = null;
-      description = ''
-        User-scope instructions written to {file}`~/.vibe/AGENTS.md`.
-        Null skips the file.
-      '';
+    mistral-vibe = {
+      enableMcpIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Merge {option}`programs.mcp.servers` into
+          {file}`~/.vibe/config.toml` as {option}`settings.mcp_servers`.
+          An entry in {option}`settings.mcp_servers` wins on the same name.
+        '';
+      };
+      enableSkillsIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit skills from {option}`agents.skills`.";
+      };
+      enableContextIntegration = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Inherit user instructions from {option}`agents.instructions`.";
+      };
+      skills = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = { };
+        description = ''
+          Skill directories written to {file}`~/.vibe/skills/<name>/`.
+          Each value is a directory containing {file}`SKILL.md`.
+        '';
+      };
+      context = lib.mkOption {
+        type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
+        default = null;
+        description = ''
+          User-scope instructions written to {file}`~/.vibe/AGENTS.md`.
+          Null skips the file.
+        '';
+      };
     };
   };
 
@@ -425,56 +436,67 @@ in
       the legacy YAML settings file remains immutable.
     '';
 
-    programs.claude-code = lib.mkIf config.programs.claude-code.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.claude-code) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.claude-code) {
+    programs = {
+      claude-code = lib.mkIf config.programs.claude-code.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.claude-code) (
+            lib.optionalAttrs (claudeBundled != { }) { skills = claudeBundled; }
+            // lib.optionalAttrs (claudeUsesPlugins && claudePlugins != { }) {
+              plugins = claudePlugins;
+            }
+            // lib.optionalAttrs ((claudeCfg ? marketplaces) && claudeMarketplaces != { }) {
+              marketplaces = claudeMarketplaces;
+            }
+          ))
+          (lib.mkIf (inheritInstructions config.programs.claude-code) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
+
+      codex = lib.mkIf config.programs.codex.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.codex) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.codex) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
+
+      opencode = lib.mkIf config.programs.opencode.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.opencode) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.opencode) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
+
+      antigravity-cli = lib.mkIf config.programs.antigravity-cli.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills config.programs.antigravity-cli) { skills = bundled; })
+          (lib.mkIf (inheritInstructions config.programs.antigravity-cli) {
+            context.AGENTS = cfg.instructions;
+          })
+        ]
+      );
+
+      pi-coding-agent = lib.mkIf piCfg.enable (
+        lib.mkIf (inheritInstructions piCfg) {
           context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
+        }
+      );
 
-    programs.codex = lib.mkIf config.programs.codex.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.codex) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.codex) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
+      mistral-vibe = lib.mkIf vibeCfg.enable (
+        lib.mkMerge [
+          (lib.mkIf (inheritSkills vibeCfg) { skills = bundled; })
+          (lib.mkIf (inheritInstructions vibeCfg) {
+            context = lib.mkDefault cfg.instructions;
+          })
+        ]
+      );
 
-    programs.opencode = lib.mkIf config.programs.opencode.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.opencode) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.opencode) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
-
-    programs.antigravity-cli = lib.mkIf config.programs.antigravity-cli.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills config.programs.antigravity-cli) { skills = bundled; })
-        (lib.mkIf (inheritInstructions config.programs.antigravity-cli) {
-          context.AGENTS = cfg.instructions;
-        })
-      ]
-    );
-
-    programs.pi-coding-agent = lib.mkIf piCfg.enable (
-      lib.mkIf (inheritInstructions piCfg) {
-        context = lib.mkDefault cfg.instructions;
-      }
-    );
-
-    programs.mistral-vibe = lib.mkIf vibeCfg.enable (
-      lib.mkMerge [
-        (lib.mkIf (inheritSkills vibeCfg) { skills = bundled; })
-        (lib.mkIf (inheritInstructions vibeCfg) {
-          context = lib.mkDefault cfg.instructions;
-        })
-      ]
-    );
+    };
 
     home.file = lib.mkMerge [
       (lib.mkIf (piCfg.enable && inheritSkills piCfg) piSkillFiles)

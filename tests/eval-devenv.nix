@@ -40,9 +40,11 @@ let
   ];
   claudeAndGrokMcp = eval [
     {
-      agents.mcp.servers.ghidra = ghidra;
-      agents.grok.enableMcpIntegration = true;
-      agents.claude-code.enableMcpIntegration = true;
+      agents = {
+        mcp.servers.ghidra = ghidra;
+        grok.enableMcpIntegration = true;
+        claude-code.enableMcpIntegration = true;
+      };
     }
   ];
   museMcp = eval [
@@ -77,12 +79,14 @@ let
   ];
   vibeMcp = eval [
     {
-      agents.mcp.servers.ghidra = ghidra;
-      agents.mcp.servers.linear = {
-        url = "https://mcp.linear.app/mcp";
-        headers.Authorization = "Bearer x";
+      agents = {
+        mcp.servers.ghidra = ghidra;
+        mcp.servers.linear = {
+          url = "https://mcp.linear.app/mcp";
+          headers.Authorization = "Bearer x";
+        };
+        mistral-vibe.enableMcpIntegration = true;
       };
-      agents.mistral-vibe.enableMcpIntegration = true;
     }
   ];
   piMcp = eval [
@@ -122,11 +126,32 @@ let
       agents.claude-code.enableSkillsIntegration = true;
     }
   ];
+  claudePluginSkills = eval [
+    {
+      agents.skills.plugin = {
+        path = ./fixtures/claude-plugin;
+        claudePlugin = true;
+        claudeMarketplace = true;
+      };
+      agents.claude-code.enableSkillsIntegration = true;
+    }
+  ];
+  claudePluginSeparateSkills = eval [
+    {
+      agents.skills.separate = {
+        path = ./fixtures/claude-mixed;
+        claudePlugin = "plugin";
+      };
+      agents.claude-code.enableSkillsIntegration = true;
+    }
+  ];
   grokAndClaudeSkills = eval [
     {
-      agents.skills.review = ./fixtures/standalone;
-      agents.grok.enableSkillsIntegration = true;
-      agents.claude-code.enableSkillsIntegration = true;
+      agents = {
+        skills.review = ./fixtures/standalone;
+        grok.enableSkillsIntegration = true;
+        claude-code.enableSkillsIntegration = true;
+      };
     }
   ];
 
@@ -349,6 +374,24 @@ pkgs.runCommand "eval-devenv-ok"
       ${claudeSkills.config.enterShell}
       test -d .claude/skills/review
       test ! -e .agents/skills
+    )
+
+    mkdir "$tmp/claude-plugin-skills"
+    (
+      cd "$tmp/claude-plugin-skills"
+      ${claudePluginSkills.config.enterShell}
+      test -L .claude/skills/plugin
+      test -f .claude/skills/plugin/.claude-plugin/plugin.json
+      test -f .claude/skills/.agents-nix-managed.json
+      test ! -e .claude/skills/plugin-from-plugin
+    )
+
+    mkdir "$tmp/claude-plugin-separate"
+    (
+      cd "$tmp/claude-plugin-separate"
+      ${claudePluginSeparateSkills.config.enterShell}
+      test -L .claude/skills/separate
+      test -d .claude/skills/separate-mixed
     )
 
     mkdir "$tmp/both-skills"

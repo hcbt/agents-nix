@@ -20,83 +20,85 @@ let
   };
 
   stub = {
-    options.programs.mcp = {
-      enable = lib.mkEnableOption "mcp";
-      servers = lib.mkOption {
-        type = lib.types.attrsOf lib.types.attrs;
-        default = { };
+    options.programs = {
+      mcp = {
+        enable = lib.mkEnableOption "mcp";
+        servers = lib.mkOption {
+          type = lib.types.attrsOf lib.types.attrs;
+          default = { };
+        };
       };
-    };
 
-    options.programs.grok = {
-      enable = lib.mkEnableOption "grok";
-      enableMcpIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
+      grok = {
+        enable = lib.mkEnableOption "grok";
+        enableMcpIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableSkillsIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableContextIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        skills = lib.mkOption {
+          type = lib.types.attrs;
+          default = { };
+        };
+        context = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
+          default = null;
+        };
       };
-      enableSkillsIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      enableContextIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      skills = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      context = lib.mkOption {
-        type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
-        default = null;
-      };
-    };
 
-    options.programs.muse-code = {
-      enable = lib.mkEnableOption "muse";
-      enableMcpIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
+      muse-code = {
+        enable = lib.mkEnableOption "muse";
+        enableMcpIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableSkillsIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableContextIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        skills = lib.mkOption {
+          type = lib.types.attrs;
+          default = { };
+        };
+        context = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
+          default = null;
+        };
       };
-      enableSkillsIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      enableContextIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      skills = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      context = lib.mkOption {
-        type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
-        default = null;
-      };
-    };
 
-    options.programs.omp = {
-      enable = lib.mkEnableOption "omp";
-      enableMcpIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      enableSkillsIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      enableContextIntegration = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      skills = lib.mkOption {
-        type = lib.types.attrs;
-        default = { };
-      };
-      context = lib.mkOption {
-        type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
-        default = null;
+      omp = {
+        enable = lib.mkEnableOption "omp";
+        enableMcpIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableSkillsIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        enableContextIntegration = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+        };
+        skills = lib.mkOption {
+          type = lib.types.attrs;
+          default = { };
+        };
+        context = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
+          default = null;
+        };
       };
     };
   };
@@ -203,7 +205,16 @@ let
           };
         };
         programs = {
-          claude-code = commonAgentOptions;
+          claude-code = commonAgentOptions // {
+            plugins = lib.mkOption {
+              type = lib.types.attrs;
+              default = { };
+            };
+            marketplaces = lib.mkOption {
+              type = lib.types.attrs;
+              default = { };
+            };
+          };
           codex = commonAgentOptions // {
             package = lib.mkOption {
               type = lib.types.nullOr lib.types.package;
@@ -330,39 +341,42 @@ let
 
   ompModuleStub = {
     options = {
-      home.packages = lib.mkOption {
-        type = lib.types.listOf lib.types.package;
-        default = [ ];
+      home = {
+        packages = lib.mkOption {
+          type = lib.types.listOf lib.types.package;
+          default = [ ];
+        };
+        file = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                enable = lib.mkOption {
+                  type = lib.types.bool;
+                  default = true;
+                };
+                source = lib.mkOption {
+                  type = lib.types.nullOr lib.types.path;
+                  default = null;
+                };
+                text = lib.mkOption {
+                  type = lib.types.nullOr lib.types.lines;
+                  default = null;
+                };
+                force = lib.mkOption {
+                  type = lib.types.bool;
+                  default = false;
+                };
+              };
+            }
+          );
+          default = { };
+        };
+        activation = lib.mkOption {
+          type = lib.types.attrsOf lib.types.anything;
+          default = { };
+        };
       };
-      home.file = lib.mkOption {
-        type = lib.types.attrsOf (
-          lib.types.submodule {
-            options = {
-              enable = lib.mkOption {
-                type = lib.types.bool;
-                default = true;
-              };
-              source = lib.mkOption {
-                type = lib.types.nullOr lib.types.path;
-                default = null;
-              };
-              text = lib.mkOption {
-                type = lib.types.nullOr lib.types.lines;
-                default = null;
-              };
-              force = lib.mkOption {
-                type = lib.types.bool;
-                default = false;
-              };
-            };
-          }
-        );
-        default = { };
-      };
-      home.activation = lib.mkOption {
-        type = lib.types.attrsOf lib.types.anything;
-        default = { };
-      };
+
       programs.mcp = {
         enable = lib.mkEnableOption "mcp";
         servers = lib.mkOption {
@@ -606,15 +620,17 @@ let
   ];
   vibeMcp = integrationEval [
     {
-      agents.mcp.enable = true;
-      agents.mcp.servers.ghidra = {
-        command = "npx";
-        args = [
-          "-y"
-          "ghidra"
-        ];
+      agents.mcp = {
+        enable = true;
+        servers.ghidra = {
+          command = "npx";
+          args = [
+            "-y"
+            "ghidra"
+          ];
+        };
+        servers.linear.url = "https://mcp.linear.app/mcp";
       };
-      agents.mcp.servers.linear.url = "https://mcp.linear.app/mcp";
       programs.mistral-vibe = {
         enable = true;
         enableMcpIntegration = true;
@@ -632,8 +648,10 @@ let
   ];
   vibeMcpOff = integrationEval [
     {
-      agents.mcp.enable = true;
-      agents.mcp.servers.ghidra.command = "npx";
+      agents.mcp = {
+        enable = true;
+        servers.ghidra.command = "npx";
+      };
       programs.mistral-vibe = {
         enable = true;
         settings.active_model = "devstral-latest";
@@ -666,22 +684,28 @@ let
   piDisabled = integrationEval [
     {
       programs.pi-coding-agent.enable = false;
-      agents.mcp.enable = true;
-      agents.mcp.servers.ghidra.command = "npx";
-      agents.skills.review = ./fixtures/standalone;
+      agents = {
+        mcp = {
+          enable = true;
+          servers.ghidra.command = "npx";
+        };
+        skills.review = ./fixtures/standalone;
+      };
     }
   ];
   piMcp = integrationEval [
     {
-      agents.mcp.enable = true;
-      agents.mcp.servers.ghidra = {
-        command = "npx";
-        args = [
-          "-y"
-          "ghidra"
-        ];
+      agents.mcp = {
+        enable = true;
+        servers.ghidra = {
+          command = "npx";
+          args = [
+            "-y"
+            "ghidra"
+          ];
+        };
+        servers.linear.url = "https://mcp.linear.app/mcp";
       };
-      agents.mcp.servers.linear.url = "https://mcp.linear.app/mcp";
       programs.pi-coding-agent = {
         enable = true;
         enableMcpIntegration = true;
@@ -690,12 +714,84 @@ let
   ];
   piMcpOff = integrationEval [
     {
-      agents.mcp.enable = true;
-      agents.mcp.servers.ghidra.command = "npx";
+      agents.mcp = {
+        enable = true;
+        servers.ghidra.command = "npx";
+      };
       programs.pi-coding-agent.enable = true;
     }
   ];
   piMcpSource = piMcp.config.home.file.".pi/mcp.json".source;
+
+  claudeOn = integrationEval [ { programs.claude-code.enable = true; } ];
+  claudeSkillsOff = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  claudeInheritsSkills = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableSkillsIntegration = true;
+      agents.skills.review = ./fixtures/standalone;
+    }
+  ];
+  claudeInheritsContext = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableContextIntegration = true;
+      agents.instructions = "be brief";
+    }
+  ];
+  claudeMcp = integrationEval [
+    {
+      agents.mcp.enable = true;
+      agents.mcp.servers.ghidra.command = "npx";
+      programs.claude-code = {
+        enable = true;
+        enableMcpIntegration = true;
+      };
+    }
+  ];
+  claudePluginAuto = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableSkillsIntegration = true;
+      agents.skills.plugin = ./fixtures/claude-plugin;
+    }
+  ];
+  claudePluginDisabled = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableSkillsIntegration = true;
+      agents.skills.plugin = {
+        path = ./fixtures/claude-plugin;
+        claudePlugin = false;
+        claudeMarketplace = false;
+      };
+    }
+  ];
+  claudePluginNested = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableSkillsIntegration = true;
+      agents.skills.nested = {
+        path = ./fixtures/claude-nested;
+        claudePlugin = "plugin";
+      };
+    }
+  ];
+  claudePluginSeparateSkills = integrationEval [
+    {
+      programs.claude-code.enable = true;
+      programs.claude-code.enableSkillsIntegration = true;
+      agents.skills.separate = {
+        path = ./fixtures/claude-mixed;
+        claudePlugin = "plugin";
+      };
+    }
+  ];
 in
 assert lib.assertMsg (
   base.options ? agents
@@ -850,6 +946,54 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   piMcpSource != null
 ) "pi-coding-agent MCP inheritance must write mcp.json in configDir";
+assert lib.assertMsg (
+  !claudeOn.config.programs.claude-code.enableMcpIntegration
+) "enabling claude-code must not set enableMcpIntegration";
+assert lib.assertMsg (
+  !claudeOn.config.programs.claude-code.enableSkillsIntegration
+) "enabling claude-code must not set enableSkillsIntegration";
+assert lib.assertMsg (
+  !claudeOn.config.programs.claude-code.enableContextIntegration
+) "enabling claude-code must not set enableContextIntegration";
+assert lib.assertMsg (
+  !(claudeSkillsOff.config.programs.claude-code.skills ? review)
+) "a filled skills catalog without enableSkillsIntegration must not inherit into claude-code";
+assert lib.assertMsg (
+  claudeInheritsSkills.config.programs.claude-code.skills ? review
+) "claude-code enableSkillsIntegration must inherit the skills catalog";
+assert lib.assertMsg (
+  claudeInheritsContext.config.programs.claude-code.context == "be brief"
+) "claude-code enableContextIntegration must inherit user instructions";
+assert lib.assertMsg claudeMcp.config.programs.claude-code.enableMcpIntegration
+  "claude-code enableMcpIntegration must evaluate alongside agents.mcp";
+assert lib.assertMsg (
+  claudePluginAuto.config.programs.claude-code.plugins ? plugin
+) "a Source with .claude-plugin/plugin.json must become a Claude plugin";
+assert lib.assertMsg (
+  !(claudePluginAuto.config.programs.claude-code.skills ? plugin-from-plugin)
+) "a Claude plugin Source must not also flatten its skills";
+assert lib.assertMsg (
+  claudePluginAuto.config.programs.claude-code.marketplaces ? plugin
+) "a Source with .claude-plugin/marketplace.json must become a Claude marketplace";
+assert lib.assertMsg (
+  !(claudePluginDisabled.config.programs.claude-code.plugins ? plugin)
+) "claudePlugin = false must keep the Source out of Claude plugins";
+assert lib.assertMsg (
+  claudePluginDisabled.config.programs.claude-code.skills ? plugin-from-plugin
+) "claudePlugin = false must keep the Source as flattened skills";
+assert lib.assertMsg (
+  !(claudePluginDisabled.config.programs.claude-code.marketplaces ? plugin)
+) "claudeMarketplace = false must keep the Source out of Claude marketplaces";
+assert lib.assertMsg (
+  claudePluginNested.config.programs.claude-code.plugins ? nested
+) "claudePlugin = \"subdir\" must use that subdirectory as the plugin root";
+assert lib.assertMsg (
+  toString claudePluginNested.config.programs.claude-code.plugins.nested
+  == "${toString ./fixtures/claude-nested}/plugin"
+) "claudePlugin = \"subdir\" must resolve relative to the Source";
+assert lib.assertMsg (
+  claudePluginSeparateSkills.config.programs.claude-code.skills ? separate-mixed
+) "a plugin rooted outside the skill root must not remove the Source's flattened skills";
 pkgs.runCommand "eval-hm-ok"
   {
     nativeBuildInputs = [

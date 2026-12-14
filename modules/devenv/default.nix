@@ -48,6 +48,14 @@ let
           type = lib.types.str;
           default = "skills";
         };
+        claudePlugin = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.bool lib.types.str);
+          default = null;
+        };
+        claudeMarketplace = lib.mkOption {
+          type = lib.types.nullOr (lib.types.either lib.types.bool lib.types.str);
+          default = null;
+        };
       };
     }
   );
@@ -76,6 +84,9 @@ let
 
   writeMcp = cfg.mcp.servers != { } && anyFlag "enableMcpIntegration" v1Agents;
   writeSkills = cfg.skills != { } && anyFlag "enableSkillsIntegration" v1Agents;
+  claudeEnabled = cfg.claude-code.enableSkillsIntegration;
+  claudeSkillEntries = agentsLib.claudeSkillsWithoutPlugins cfg.skills;
+  claudePlugins = agentsLib.claudePlugins cfg.skills;
 
   mcpDests =
     lib.optionals (anyFlag "enableMcpIntegration" mcpShared) [ ".mcp.json" ]
@@ -113,7 +124,9 @@ in
       mcpServers = cfg.mcp.servers;
       mcpDests = if writeMcp then mcpDests else [ ];
       agentsSkills = writeSkills && anyFlag "enableSkillsIntegration" skillShared;
-      claudeSkills = writeSkills && cfg.claude-code.enableSkillsIntegration;
+      claudeSkills = writeSkills && claudeEnabled;
+      claudeSkillEntries = if claudeEnabled then claudeSkillEntries else { };
+      claudePlugins = if claudeEnabled then claudePlugins else { };
     }
   );
 }

@@ -32,14 +32,18 @@ let
     if builtins.isAttrs value && value ? path then
       {
         inherit name;
-        path = value.path;
+        inherit (value) path;
         subdir = value.subdir or "skills";
+        claudePlugin = value.claudePlugin or null;
+        claudeMarketplace = value.claudeMarketplace or null;
       }
     else
       {
         inherit name;
         path = value;
         subdir = "skills";
+        claudePlugin = null;
+        claudeMarketplace = null;
       };
 
   packSkills =
