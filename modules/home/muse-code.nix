@@ -24,7 +24,7 @@ let
     if wrapped ? url then
       {
         transport = "streamable_http";
-        url = wrapped.url;
+        inherit (wrapped) url;
         enabled = true;
         mode = "required";
       }

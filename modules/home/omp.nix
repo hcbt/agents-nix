@@ -92,45 +92,47 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = lib.mkIf (cfg.package != null) [ cfg.package ];
+    home = {
+      packages = lib.mkIf (cfg.package != null) [ cfg.package ];
 
-    home.file = lib.mkMerge [
-      (lib.mkIf (cfg.context != null) (
-        if lib.hm.strings.isPathLike cfg.context then
-          {
-            ".omp/agent/AGENTS.md" = {
-              source = cfg.context;
-              force = true;
-            };
-          }
-        else
-          {
-            ".omp/agent/AGENTS.md" = {
-              text = cfg.context;
-              force = true;
-            };
-          }
-      ))
-      skillFiles
-    ];
-
-    home.activation = lib.mkMerge [
-      (lib.mkIf writeSettings {
-        ompConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          run mkdir -p "$HOME/.omp/agent"
-          run install -m 600 ${yamlFormat.generate "omp-config.yml" cfg.settings} "$HOME/.omp/agent/config.yml"
-        '';
-      })
-      (lib.mkIf writeMcp {
-        ompMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          run mkdir -p "$HOME/.omp/agent"
-          run install -m 600 ${
-            jsonFormat.generate "omp-mcp.json" {
-              mcpServers = transformedMcpServers;
+      file = lib.mkMerge [
+        (lib.mkIf (cfg.context != null) (
+          if lib.hm.strings.isPathLike cfg.context then
+            {
+              ".omp/agent/AGENTS.md" = {
+                source = cfg.context;
+                force = true;
+              };
             }
-          } "$HOME/.omp/agent/mcp.json"
-        '';
-      })
-    ];
+          else
+            {
+              ".omp/agent/AGENTS.md" = {
+                text = cfg.context;
+                force = true;
+              };
+            }
+        ))
+        skillFiles
+      ];
+
+      activation = lib.mkMerge [
+        (lib.mkIf writeSettings {
+          ompConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            run mkdir -p "$HOME/.omp/agent"
+            run install -m 600 ${yamlFormat.generate "omp-config.yml" cfg.settings} "$HOME/.omp/agent/config.yml"
+          '';
+        })
+        (lib.mkIf writeMcp {
+          ompMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            run mkdir -p "$HOME/.omp/agent"
+            run install -m 600 ${
+              jsonFormat.generate "omp-mcp.json" {
+                mcpServers = transformedMcpServers;
+              }
+            } "$HOME/.omp/agent/mcp.json"
+          '';
+        })
+      ];
+    };
   };
 }

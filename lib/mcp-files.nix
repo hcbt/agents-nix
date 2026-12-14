@@ -21,7 +21,7 @@ let
     if server ? url then
       {
         type = "remote";
-        url = server.url;
+        inherit (server) url;
       }
       // lib.optionalAttrs (server ? headers) { inherit (server) headers; }
     else
