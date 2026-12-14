@@ -1,3 +1,5 @@
+# agents-nix
+
 ## Agent skills
 
 ### Issue tracker
@@ -16,7 +18,7 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/
 
 `CLAUDE.md` is a symlink to this file. Edit this file only.
 
-Run commands inside devenv: `devenv shell -- <cmd>`.
+Run commands inside the dev shell: `nix develop -c <cmd>`.
 
 ### Change the flake
 
@@ -24,8 +26,8 @@ Run commands inside devenv: `devenv shell -- <cmd>`.
 2. Read `docs/adr/` entries that touch the area. A later number wins when two ADRs conflict.
 3. Add or extend an `assert` in the matching `tests/eval-*.nix` for every new behavior.
 4. Change the module or lib for that behavior (branches below).
-5. Format the Nix you touched: `devenv shell -- nixfmt <file>`.
-6. Run `devenv shell -- nix flake check`.
+5. Format the Nix you touched: `nix fmt <file>`.
+6. Run `nix flake check`.
 
 The change is done when the check passes and every new behavior has an assert.
 
