@@ -1,33 +1,21 @@
 # agents-nix
 
-## Agent skills
-
-### Issue tracker
-
-Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five canonical roles, each label string equal to its name. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-## Develop
+Home Manager and devenv modules that declare CLI coding agents and the catalogs they share.
 
 `CLAUDE.md` is a symlink to this file. Edit this file only.
 
+## Develop
+
 Run commands inside the dev shell: `nix develop -c <cmd>`.
+
+Read `CONTEXT.md` before naming a domain concept. Its terms are the vocabulary for code, options, and commits.
 
 ### Change the flake
 
-1. Read `CONTEXT.md`. Use those terms for any domain concept you name.
-2. Read `docs/adr/` entries that touch the area. A later number wins when two ADRs conflict.
-3. Add or extend an `assert` in the matching `tests/eval-*.nix` for every new behavior.
-4. Change the module or lib for that behavior (branches below).
-5. Format the Nix you touched: `nix fmt <file>`.
-6. Run `nix flake check`.
+1. Add or extend an `assert` in the matching `tests/eval-*.nix` for every new behavior.
+2. Change the module or lib for that behavior (branches below).
+3. Format the Nix you touched: `nix fmt <file>`.
+4. Run `nix flake check`.
 
 The change is done when the check passes and every new behavior has an assert.
 
@@ -47,4 +35,4 @@ The change is done when the check passes and every new behavior has an assert.
 
 **A new check file** — register it under `outputs.checks` in `flake.nix`.
 
-**A new harness** — write an ADR first. The v1 list is closed in ADR 0032.
+**A new harness** — the v1 Agent list is closed. Adding one touches `modules/home/integrations.nix`, `modules/devenv/default.nix`, and both `tests/eval-*.nix`.
