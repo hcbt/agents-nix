@@ -1,6 +1,14 @@
 # agents-nix
 
+[![ci](https://github.com/hcbt/agents-nix/actions/workflows/ci.yml/badge.svg)](https://github.com/hcbt/agents-nix/actions/workflows/ci.yml)
+
 Home Manager and devenv modules that declare CLI coding agents and the catalogs they share: MCP servers, skills, and user instructions.
+
+## Add the flake
+
+```nix
+inputs.agents-nix.url = "github:hcbt/agents-nix";
+```
 
 ## Home Manager
 
@@ -93,3 +101,7 @@ This repo uses the flake directly, not devenv. `nix develop` gives `git`, `treef
 ## Checks
 
 `nix flake check` runs `eval-hm`, `eval-devenv`, `eval-keys`, `treefmt`, and `pre-commit` on the systems the flake supports. `treefmt` checks formatting; `pre-commit` runs `statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint`, and `typos`. GitHub Actions runs the same check on `ubuntu-latest` and evaluates every supported system with `--all-systems --no-build`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
