@@ -19,32 +19,67 @@
       nixpkgs,
       treefmt-nix,
       git-hooks,
+      ...
     }:
     let
-      inherit (nixpkgs) lib;
+      forAllSystems =
+        function:
+        nixpkgs.lib.genAttrs [
+          "x86_64-linux"
+          "aarch64-darwin"
+        ] (system: function nixpkgs.legacyPackages.${system});
+    in
+    {
+      homeManagerModules.default = import ./modules/home;
+      devenvModules.default = import ./modules/devenv;
+      lib = import ./lib { inherit (nixpkgs) lib; };
 
-      systems = [
-        "x86_64-linux"
-        "aarch64-darwin"
-      ];
-
-      forAllSystems = lib.genAttrs systems;
-
-      nixpkgsFor = forAllSystems (system: nixpkgs.legacyPackages.${system});
-
-      treefmtStack = forAllSystems (
-        system:
-        treefmt-nix.lib.evalModule nixpkgsFor.${system} {
+      formatter = forAllSystems (
+        pkgs:
+        (treefmt-nix.lib.evalModule pkgs {
           projectRootFile = "flake.nix";
           programs.nixfmt.enable = true;
           programs.prettier.enable = true;
           settings.formatter.prettier.excludes = [ "flake.lock" ];
-        }
+        }).config.build.wrapper
       );
 
-      gitHooks = forAllSystems (
-        system:
-        git-hooks.lib.${system}.run {
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          nativeBuildInputs = [
+            (treefmt-nix.lib.evalModule pkgs {
+              projectRootFile = "flake.nix";
+              programs.nixfmt.enable = true;
+              programs.prettier.enable = true;
+              settings.formatter.prettier.excludes = [ "flake.lock" ];
+            }).config.build.wrapper
+          ];
+          buildInputs = with pkgs; [
+            actionlint
+            deadnix
+            git
+            markdownlint-cli2
+            prek
+            statix
+            typos
+            yamllint
+          ];
+        };
+      });
+
+      checks = forAllSystems (pkgs: {
+        eval-hm = import ./tests/eval-hm.nix { inherit pkgs; };
+        eval-devenv = import ./tests/eval-devenv.nix { inherit pkgs; };
+        eval-keys = import ./tests/eval-keys.nix { inherit pkgs; };
+        treefmt =
+          (treefmt-nix.lib.evalModule pkgs {
+            projectRootFile = "flake.nix";
+            programs.nixfmt.enable = true;
+            programs.prettier.enable = true;
+            settings.formatter.prettier.excludes = [ "flake.lock" ];
+          }).config.build.check
+            self;
+        pre-commit = git-hooks.lib.${pkgs.stdenv.hostPlatform.system}.run {
           src = ./.;
           hooks = {
             statix.enable = true;
@@ -61,44 +96,7 @@
             };
             typos.enable = true;
           };
-        }
-      );
-    in
-    {
-      homeManagerModules.default = import ./modules/home;
-      devenvModules.default = import ./modules/devenv;
-      lib = import ./lib { inherit lib; };
-
-      formatter = forAllSystems (system: treefmtStack.${system}.config.build.wrapper);
-
-      devShells = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgsFor.${system};
-        in
-        {
-          default = pkgs.mkShell {
-            nativeBuildInputs = [ treefmtStack.${system}.config.build.wrapper ];
-            buildInputs = with pkgs; [
-              actionlint
-              deadnix
-              git
-              markdownlint-cli2
-              prek
-              statix
-              typos
-              yamllint
-            ];
-          };
-        }
-      );
-
-      checks = forAllSystems (system: {
-        eval-hm = import ./tests/eval-hm.nix { pkgs = nixpkgsFor.${system}; };
-        eval-devenv = import ./tests/eval-devenv.nix { pkgs = nixpkgsFor.${system}; };
-        eval-keys = import ./tests/eval-keys.nix { pkgs = nixpkgsFor.${system}; };
-        treefmt = treefmtStack.${system}.config.build.check self;
-        pre-commit = gitHooks.${system};
+        };
       });
     };
 }
