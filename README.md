@@ -96,11 +96,11 @@ Filling a catalog writes nothing until an Agent’s matching integration flag is
 
 ## Development
 
-This repo uses the flake directly, not devenv. `nix develop` gives `git`, `treefmt` (`nixfmt` + `prettier`), and the `git-hooks` tools (`statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint-cli2`, `typos`). `nix fmt` formats Nix, Markdown, YAML, and JSON; `flake.lock` is excluded.
+This repo uses the flake directly, not devenv. `nix develop` gives `git` and treefmt (`nixfmt` + `prettier`), plus the tools for every git hook through `git-hooks`' `enabledPackages`. The shell's `shellHook` installs the hooks into `.git/hooks`, so committing runs treefmt, `statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint-cli2`, and `typos`. `nix fmt` runs the same treefmt configuration.
 
 ## Checks
 
-`nix flake check` runs `eval-hm`, `eval-devenv`, `eval-keys`, `treefmt`, and `pre-commit` on the systems the flake supports. `treefmt` checks formatting; `pre-commit` runs `statix`, `deadnix`, `actionlint`, `yamllint`, `markdownlint`, and `typos`. GitHub Actions runs the same check on `ubuntu-latest` and evaluates every supported system with `--all-systems --no-build`.
+`nix flake check` runs `eval-hm`, `eval-devenv`, `eval-keys`, `treefmt`, and `pre-commit` on the systems the flake supports. `treefmt` checks formatting; `pre-commit` runs treefmt and the linters above. GitHub Actions runs the same check on `ubuntu-latest` and `macos-latest`, and evaluates every supported system with `--all-systems --no-build`.
 
 ## License
 
